@@ -3,7 +3,7 @@ import asyncio
 from app.diff import parse_git_diff, snippet_as_patch
 from app.llm import ModelRouter, ProviderError, parse_json_object
 from app.models import Severity
-from app.reviewer import RepoConfig, Reviewer, batch_files, is_ignored
+from app.reviewer import RepoConfig, Reviewer, align_suggestion, batch_files, clean_summary, is_ignored
 
 from .conftest import FakeProvider
 
@@ -108,5 +108,33 @@ def test_model_note_on_a_rule_line_is_dropped_and_rules_are_listed_in_prompt(exa
     result = review(parse_git_diff(example_diff), provider)
     on_11 = [f for f in result.findings if f.line == 11]
     assert len(on_11) == 1 and on_11[0].source == "rule"
-    assert "Automated checks already reported" in provider.calls[0]
+    assert "Automated checks already flagged" in provider.calls[0]
     assert "billing/refunds.py:11 Mutable default argument" in provider.calls[0]
+
+
+def test_suggestion_is_indented_like_the_line_it_replaces():
+    original = '    return jsonify({"percent_done": done / total * 100})'
+    model = 'if total == 0:\n    return jsonify({"percent_done": 0})\nreturn jsonify({"percent_done": done / total * 100})'
+    assert align_suggestion(model, original) == (
+        '    if total == 0:\n'
+        '        return jsonify({"percent_done": 0})\n'
+        '    return jsonify({"percent_done": done / total * 100})'
+    )
+
+
+def test_suggestion_that_is_already_indented_is_kept():
+    assert align_suggestion("        raise", "        log.info('x')") == "        raise"
+    assert align_suggestion("", "x") is None and align_suggestion(None, "x") is None
+
+
+def test_suggestion_dropped_when_line_was_snapped(example_diff):
+    provider = FakeProvider({"summary": "s", "comments": [
+        {"path": "billing/refunds.py", "line": 34, "severity": "warning", "category": "bug",
+         "title": "Snapped", "body": "x", "suggestion": "pass"}]})
+    (f,) = [f for f in review(parse_git_diff(example_diff), provider).findings if f.title == "Snapped"]
+    assert f.line == 32 and f.suggestion is None
+
+
+def test_summary_drops_internal_wording():
+    text = "The added Flask API contains several serious issues beyond the already-reported problems, notably a bug."
+    assert clean_summary(text) == "The added Flask API contains several serious issues, notably a bug."

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import fnmatch
 import logging
+import re
+import textwrap
 from dataclasses import dataclass, field
 
 import yaml
@@ -34,7 +36,7 @@ the new file:
 
 Reply with a single JSON object and nothing else:
 {
-  "summary": "Two or three sentences on the overall change and its main risks.",
+  "summary": "Two or three sentences for the author on what the change does and its main risks.",
   "comments": [
     {
       "path": "exact file path as shown",
@@ -83,6 +85,35 @@ class RepoConfig:
         )
 
 
+def align_suggestion(suggestion: object, original_line: str) -> str | None:
+    """Indent a suggested replacement to match the line it replaces.
+
+    Models often drop leading whitespace, which breaks Python and makes the
+    one-click "Apply suggestion" button produce invalid code. The suggestion is
+    dedented to its own baseline, then re-indented to the original line's
+    indentation, keeping any nesting inside the suggestion.
+    """
+    if not isinstance(suggestion, str) or not suggestion.strip():
+        return None
+    lines = suggestion.replace("\r\n", "\n").strip("\n").expandtabs(4).split("\n")
+    body = textwrap.dedent("\n".join(lines)).split("\n")
+    indent = original_line[: len(original_line) - len(original_line.lstrip())]
+    return "\n".join(indent + l if l.strip() else "" for l in body)
+
+
+_INTERNAL_PHRASES = re.compile(
+    r"\s+\b(beyond|besides|in addition to|apart from|other than)\s+(the\s+)?"
+    r"(already[- ]reported|previously reported|reported|flagged|automated)\s+(problems|issues|findings|checks)\b",
+    re.I,
+)
+
+
+def clean_summary(text: str) -> str:
+    """Remove references to the rule pass that only make sense inside Margin."""
+    text = _INTERNAL_PHRASES.sub("", text.strip())
+    return re.sub(r"\s{2,}", " ", text).strip()
+
+
 def is_ignored(path: str, patterns: list[str]) -> bool:
     name = path.rsplit("/", 1)[-1]
     return any(fnmatch.fnmatch(path, p) or fnmatch.fnmatch(name, p) for p in patterns)
@@ -113,8 +144,10 @@ def build_prompt(files: list[FilePatch], context: str, instructions: str,
         parts.append(f"Repository review guidelines from the maintainers:\n{instructions.strip()}")
     if already_found:
         listed = "\n".join(f"- {f.path}:{f.line} {f.title}" for f in already_found)
-        parts.append("Automated checks already reported these. Do not repeat them; "
-                     f"look for other problems:\n{listed}")
+        parts.append("Automated checks already flagged these lines. Do not add comments for them; "
+                     "look for other problems. Your summary may cover them, but describe the change "
+                     "as a whole and never refer to automated checks or to issues being already reported:"
+                     f"\n{listed}")
     for fp in files:
         text = fp.numbered()
         parts.append(f"File: {fp.path} ({fp.status})\n```diff\n{mask_secrets(text)}\n```")
@@ -160,7 +193,7 @@ class Reviewer:
                     break
                 provider, model = completion.provider, completion.model
                 if completion.data.get("summary"):
-                    summaries.append(str(completion.data["summary"]).strip())
+                    summaries.append(clean_summary(str(completion.data["summary"])))
                 findings.extend(self._parse_comments(completion.data.get("comments") or [], by_path))
         elif config.model and not self.router.enabled:
             notes.append("No model key is configured, so only rule-based checks ran.")
@@ -187,9 +220,10 @@ class Reviewer:
             if fp is None:
                 continue
             try:
-                line = fp.nearest_added_line(int(item.get("line", 0)))
+                requested = int(item.get("line", 0))
             except (TypeError, ValueError):
                 continue
+            line = fp.nearest_added_line(requested)
             if line is None:
                 continue
             title = str(item.get("title", "")).strip()[:120]
@@ -197,12 +231,14 @@ class Reviewer:
             if not (title or body):
                 continue
             category = str(item.get("category", "maintainability")).lower()
-            suggestion = item.get("suggestion")
+            suggestion = None
+            if line == requested:  # a suggestion only makes sense on the exact line it was written for
+                suggestion = align_suggestion(item.get("suggestion"), fp.added_lines[line])
             out.append(Finding(
                 path=fp.path, line=line, severity=Severity.parse(item.get("severity")),
                 category=category if category in CATEGORIES else "maintainability",
                 title=title or body.split(".")[0][:70], body=body,
-                suggestion=str(suggestion).rstrip("\n") if isinstance(suggestion, str) and suggestion.strip() else None,
+                suggestion=suggestion,
             ))
         return out
 

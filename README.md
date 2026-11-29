@@ -4,9 +4,31 @@ Margin is a GitHub App that reviews pull requests. When a pull request is opened
 
 It runs entirely on free tiers: a GitHub App, a free Render web service, and a free Gemini or Groq API key.
 
-![Margin dashboard showing a review of a refund handler](docs/dashboard.png)
+| | |
+|---|---|
+| **Live dashboard and playground** | [margin-code-reviewer.onrender.com](https://margin-code-reviewer.onrender.com) |
+| **A real review on a pull request** | [gideonswer/margin-test#1](https://github.com/gideonswer/margin-test/pull/1) |
+| **Install it on your own repository** | [github.com/apps/margin-review-gideon](https://github.com/apps/margin-review-gideon) |
 
-**Live demo:** _add your Render URL here after deploying_
+The live service runs on Render's free tier and sleeps when idle, so the first request can take up to a minute.
+
+### A review on GitHub
+
+Margin posts one review per pull request: a summary with a count of findings by severity, then a comment on each line that needs attention.
+
+![Margin's review summary on a pull request](docs/pr-summary.png)
+
+Where a fix fits on the line, the comment includes a suggestion that can be applied with one click.
+
+![An inline comment with a suggested fix](docs/pr-suggestion.png)
+
+Critical findings fail the "Margin review" check, so branch protection can block the merge.
+
+![The Margin review check in the Checks tab](docs/pr-check.png)
+
+### The dashboard
+
+![Margin dashboard showing a review of a refund handler](docs/dashboard.png)
 
 ## What it does
 
@@ -52,7 +74,7 @@ app/
   store.py       SQLite history for the dashboard
   templates/     Jinja templates
   static/        CSS and the diff renderer
-tests/           51 tests, including an end-to-end webhook run against a mocked GitHub API
+tests/           57 tests, including an end-to-end webhook run against a mocked GitHub API
 examples/        A deliberately flawed diff used by the playground
 ```
 
@@ -106,7 +128,7 @@ Create the app, then:
 
 1. Note the **App ID** and the app's URL slug (the last part of `github.com/apps/<slug>`).
 2. Under **Private keys**, generate a key. A `.pem` file downloads.
-3. In Render, set `GITHUB_APP_ID`, `GITHUB_APP_SLUG` and `GITHUB_PRIVATE_KEY`. For the key, paste the full contents of the `.pem` file; Render keeps the line breaks.
+3. In Render, set `GITHUB_APP_ID` (the numeric App ID, not the Client ID) and `GITHUB_APP_SLUG`. For the key, add the `.pem` file under **Environment > Secret Files** as `github-app.pem`, then set `GITHUB_PRIVATE_KEY_PATH` to `/etc/secrets/github-app.pem`. A key pasted into an ordinary variable often loses its line breaks, which shows up in the logs as `InvalidKeyError: Could not parse the provided public key`.
 4. Install the app on a repository from `github.com/apps/<slug>`, open a pull request, and the review appears within a minute.
 
 To see a full review quickly, open a pull request that adds the flawed code from `examples/payments.diff` as real files.
@@ -117,7 +139,8 @@ To see a full review quickly, open a pull request that adds the flawed code from
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GITHUB_APP_ID`, `GITHUB_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | | GitHub App credentials |
+| `GITHUB_APP_ID`, `GITHUB_WEBHOOK_SECRET` | | GitHub App credentials |
+| `GITHUB_PRIVATE_KEY_PATH` or `GITHUB_PRIVATE_KEY` | | Path to the app's `.pem` key (recommended), or its contents |
 | `GITHUB_APP_SLUG` | | Shows an "Install on GitHub" button on the dashboard |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | | Model keys; set one or both |
 | `GEMINI_MODEL` | `gemini-flash-latest` | Any Gemini model available to your key |
