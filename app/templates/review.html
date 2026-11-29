@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ review.repo }} #{{ review.pr_number }} reviewed by Margin{% endblock %}
+{% block content %}
+<article class="wrap section review-detail">
+  <p class="crumb"><a href="/#reviews">Recent reviews</a></p>
+  <header class="review-head">
+    <h1>{{ review.pr_title or ("Pull request #" ~ review.pr_number) }}</h1>
+    <p class="review-meta">
+      <span>{{ review.repo }} #{{ review.pr_number }}</span>
+      {% if review.author %}<span>opened by {{ review.author }}</span>{% endif %}
+      <span><time datetime="{{ review.created_at }}" data-relative>{{ review.created_at[:16].replace("T", " ") }}</time></span>
+      {% if review.pr_url %}<a class="text-link" href="{{ review.pr_url }}">View on GitHub</a>{% endif %}
+    </p>
+  </header>
+
+  {% if review.status == "failed" %}
+    <div class="notice critical"><p>This review did not finish. {{ review.error }}</p></div>
+  {% elif review.status == "running" %}
+    <div class="notice"><p>This review is still running. Refresh in a few seconds.</p></div>
+  {% else %}
+    <div class="review-summary">
+      <p class="summary-text">{{ review.summary }}</p>
+      <dl class="figures">
+        <div><dt>Critical</dt><dd class="critical">{{ review.critical }}</dd></div>
+        <div><dt>Warnings</dt><dd class="warning">{{ review.warning }}</dd></div>
+        <div><dt>Notes</dt><dd class="info">{{ review.info }}</dd></div>
+        <div><dt>Files</dt><dd>{{ review.files }}</dd></div>
+      </dl>
+      {% for n in review.notes %}<p class="note-line">{{ n }}</p>{% endfor %}
+    </div>
+
+    {% if review.findings %}
+      {% for path, items in review.findings | groupby("path") %}
+      <section class="sheet finding-file">
+        <h2 class="sheet-head"><code>{{ path }}</code><span class="sheet-meta">{{ items | length }} finding{{ "s" if items|length != 1 }}</span></h2>
+        <ul class="finding-list">
+          {% for f in items | sort(attribute="line") %}
+          <li class="finding {{ f.severity }}">
+            <div class="finding-line">Line {{ f.line }}</div>
+            <div>
+              <p class="finding-title"><span class="mark {{ f.severity }}">{{ {"critical":"Critical","warning":"Warning","info":"Note"}[f.severity] }}</span> {{ f.title }}</p>
+              <p class="finding-body">{{ f.body }}</p>
+              {% if f.suggestion %}<pre class="suggestion"><code>{{ f.suggestion }}</code></pre>{% endif %}
+              <p class="finding-source">{{ f.category }}, {{ "rule " ~ f.rule_id if f.rule_id else "model review" }}</p>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endfor %}
+    {% else %}
+      <div class="empty"><p>Nothing in this pull request needed a comment.</p></div>
+    {% endif %}
+    <p class="engine-line">{% if review.model %}Reviewed with {{ review.model }}{% else %}Rule-based checks only{% endif %}{% if review.duration_ms %} in {{ "%.1f"|format(review.duration_ms / 1000) }} seconds{% endif %}.</p>
+  {% endif %}
+</article>
+{% endblock %}
+{% block scripts %}<script src="/static/app.js"></script>{% endblock %}

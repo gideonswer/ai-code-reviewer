@@ -1,0 +1,9 @@
+# Margin reviews its own pull requests with this configuration.
+ignore:
+  - "examples/*.diff"   # deliberately vulnerable sample code
+min_severity: info
+max_comments: 20
+instructions: >
+  This is a FastAPI service. Flag blocking I/O inside async functions,
+  missing timeouts on outbound HTTP calls, and any path where a webhook
+  payload is trusted before its signature is verified.

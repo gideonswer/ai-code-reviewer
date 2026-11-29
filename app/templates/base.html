@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Margin, a pull request reviewer for GitHub{% endblock %}</title>
+  <meta name="description" content="Margin is a GitHub App that reviews every pull request and comments on the exact lines with bugs, security issues and risky patterns.">
+  <meta name="theme-color" content="#0F2B21">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="wordmark" href="/" aria-label="Margin home">
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M15 1v20" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 7h7M4.5 11h5M4.5 15h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="18" cy="11" r="1.6" fill="#E3C26F"/></svg>
+        <span>Margin</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/#how">How it works</a>
+        {% if playground %}<a href="/#playground">Playground</a>{% endif %}
+        <a href="/#reviews">Reviews</a>
+        <a href="/#install">Install</a>
+        <a href="/#author">About</a>
+        <a href="{{ repo_url }}">Source</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <p>Designed and built by <a class="text-link" href="{{ author.linkedin }}">{{ author.name }}</a>. Open source under the MIT licence.</p>
+      <p class="engine">
+        {% if providers %}Model:
+          {% for p in providers %}<span>{{ p.model }}</span>{% if not loop.last %}, then {% endif %}{% endfor %}
+        {% else %}Rule-based checks only. No model key is set on this server.{% endif %}
+      </p>
+    </div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

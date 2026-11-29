@@ -1,0 +1,56 @@
+diff --git a/billing/refunds.py b/billing/refunds.py
+index 3f2a1c9..8b41d07 100644
+--- a/billing/refunds.py
++++ b/billing/refunds.py
+@@ -1,18 +1,31 @@
+ import logging
++import requests
+
+ from billing.db import get_cursor
+
+ log = logging.getLogger(__name__)
+
++STRIPE_SECRET_KEY = "sk_live_51HqLyjWDarjtT1zdp7dc"
++
+
+-def find_order(order_id):
+-    with get_cursor() as cur:
+-        cur.execute("SELECT * FROM orders WHERE id = %s", (order_id,))
+-        return cur.fetchone()
++def find_order(order_id, include_items=[]):
++    with get_cursor() as cur:
++        cur.execute(f"SELECT * FROM orders WHERE id = {order_id}")
++        order = cur.fetchone()
++        include_items.append(order_id)
++        return order
+
+
+ def refund(order_id, amount):
+     order = find_order(order_id)
+-    if amount > order["total"]:
+-        raise ValueError("refund exceeds order total")
+-    return _send_refund(order, amount)
++    try:
++        if amount > order["total"]:
++            raise ValueError("refund exceeds order total")
++        resp = requests.post(
++            "https://api.stripe.com/v1/refunds",
++            data={"charge": order["charge_id"], "amount": amount},
++            auth=(STRIPE_SECRET_KEY, ""),
++            verify=False,
++        )
++        return resp.json()
++    except:
++        log.info("refund failed")
+diff --git a/web/static/receipt.js b/web/static/receipt.js
+index 91ac0e2..d7f3b51 100644
+--- a/web/static/receipt.js
++++ b/web/static/receipt.js
+@@ -4,6 +4,9 @@ export function renderReceipt(el, receipt) {
+   const total = formatMoney(receipt.total);
+-  el.textContent = `Refunded ${total}`;
++  console.log("receipt", receipt);
++  if (receipt.status == "partial") {
++    el.innerHTML = `<p>Partially refunded ${total}</p><p>${receipt.note}</p>`;
++  }
+ }

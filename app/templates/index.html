@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="hero wrap">
+  <div class="hero-copy">
+    <h1>Every pull request, read line&nbsp;by&nbsp;line.</h1>
+    <div>
+    <p class="lede">Margin is a GitHub App that reviews each pull request as it opens and leaves notes on the exact lines that need a second look: bugs, leaked secrets, injection risks and patterns that tend to break in production.</p>
+    <div class="actions">
+      {% if install_url %}
+        <a class="button primary" href="{{ install_url }}">Install on GitHub</a>
+      {% else %}
+        <a class="button primary" href="#install">Set up your own instance</a>
+      {% endif %}
+      {% if playground %}<a class="button" href="#playground">Review a diff here</a>{% endif %}
+    </div>
+    </div>
+  </div>
+
+  <figure class="sheet hero-sheet" aria-label="Example review of a refund handler">
+    <figcaption class="sheet-head">
+      <span class="sheet-title">Review of <code>billing/refunds.py</code></span>
+      <span class="sheet-meta">Example pull request</span>
+    </figcaption>
+    <div id="hero-proof" class="proof" data-animate="true"></div>
+  </figure>
+</section>
+
+<section id="how" class="band">
+  <div class="wrap">
+    <h2>How a review happens</h2>
+    <ol class="steps">
+      <li>
+        <h3>A pull request opens</h3>
+        <p>GitHub sends a signed webhook when a pull request is opened, updated or marked ready. Drafts are left alone.</p>
+      </li>
+      <li>
+        <h3>The diff is read</h3>
+        <p>Margin fetches the changed files, skips lockfiles and generated code, and applies the repository's <code>.margin.yml</code>.</p>
+      </li>
+      <li>
+        <h3>Rules, then the model</h3>
+        <p>Fast pattern rules catch secrets and dangerous calls. A language model then reads the change for logic and design problems.</p>
+      </li>
+      <li>
+        <h3>Notes land on the lines</h3>
+        <p>Findings are posted as one review with inline comments and suggested fixes, plus a check run that fails on critical issues.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+{% if playground %}
+<section id="playground" class="wrap section">
+  <div class="section-head">
+    <h2>Playground</h2>
+    <p>Paste the output of <code>git diff</code>, or any code snippet, and Margin reviews it the same way it reviews a pull request. Nothing you paste is stored.</p>
+  </div>
+  <form id="playground-form" class="playground">
+    <label for="diff-input" class="field-label">Diff or code</label>
+    <textarea id="diff-input" name="diff" spellcheck="false" autocomplete="off" rows="14"
+      placeholder="diff --git a/app.py b/app.py&#10;@@ -1,3 +1,4 @@&#10;..."></textarea>
+    <div class="form-row">
+      <button type="submit" class="button primary" id="review-button">Review changes</button>
+      <button type="button" class="button quiet" id="load-example">Load the refund example</button>
+      <span class="status" id="playground-status" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+  <div id="playground-result" class="result" hidden></div>
+  <script type="application/json" id="example-diff">{{ example_diff | tojson }}</script>
+</section>
+{% endif %}
+
+<section id="reviews" class="wrap section">
+  <div class="section-head">
+    <h2>Recent reviews</h2>
+    {% if totals.reviews %}
+      <p>{{ totals.reviews }} review{{ "s" if totals.reviews != 1 }} across {{ totals.repos }} repositor{{ "ies" if totals.repos != 1 else "y" }}, with {{ totals.critical }} critical issue{{ "s" if totals.critical != 1 }} caught before merge.</p>
+    {% endif %}
+  </div>
+  {% if reviews %}
+  <div class="table-wrap">
+    <table class="ledger">
+      <thead>
+        <tr><th scope="col">Pull request</th><th scope="col">Result</th><th scope="col" class="num">Files</th><th scope="col" class="num">Time</th><th scope="col">When</th></tr>
+      </thead>
+      <tbody>
+      {% for r in reviews %}
+        <tr>
+          <td>
+            {% if r.status == "done" and not r.private %}<a href="/reviews/{{ r.id }}" class="pr-link">{% endif %}
+              <span class="repo">{{ r.repo }}</span>
+              <span class="pr">#{{ r.pr_number }}{% if r.pr_title %} {{ r.pr_title }}{% endif %}</span>
+            {% if r.status == "done" and not r.private %}</a>{% endif %}
+          </td>
+          <td>
+            {% if r.status == "done" %}
+              <span class="tally">
+                {% if r.critical %}<span class="mark critical">{{ r.critical }} critical</span>{% endif %}
+                {% if r.warning %}<span class="mark warning">{{ r.warning }} warning{{ "s" if r.warning != 1 }}</span>{% endif %}
+                {% if r.info %}<span class="mark info">{{ r.info }} note{{ "s" if r.info != 1 }}</span>{% endif %}
+                {% if not (r.critical or r.warning or r.info) %}<span class="mark clean">No issues</span>{% endif %}
+              </span>
+            {% elif r.status == "running" %}<span class="muted">Reviewing</span>
+            {% else %}<span class="mark critical">Failed</span>{% endif %}
+          </td>
+          <td class="num">{{ r.files or "" }}</td>
+          <td class="num">{% if r.duration_ms %}{{ "%.1f"|format(r.duration_ms / 1000) }} s{% endif %}</td>
+          <td><time datetime="{{ r.created_at }}" data-relative>{{ r.created_at[:16].replace("T", " ") }}</time></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <p>No pull requests reviewed on this server yet. Install the app on a repository and open a pull request, or comment <code>{{ command }}</code> on an existing one.</p>
+  </div>
+  {% endif %}
+</section>
+
+<section id="install" class="band">
+  <div class="wrap install">
+    <div>
+      <h2>Install it on your repositories</h2>
+      <p class="muted-lede">Everything runs on free tiers: a GitHub App, a free Render web service and a Gemini or Groq API key.</p>
+      <ol class="install-steps">
+        <li>Create a GitHub App with read access to contents and write access to pull requests and checks. Subscribe it to pull request and issue comment events.</li>
+        <li>Get a free API key from Google AI Studio or Groq. Set one or both; Margin falls back to the second if the first is rate limited.</li>
+        <li>Deploy this repository to Render with the included <code>render.yaml</code>, then point the app's webhook at <code>/webhook</code>.</li>
+        <li>Install the app on a repository and open a pull request.</li>
+      </ol>
+      <p><a class="text-link" href="{{ repo_url }}#setup">Full setup guide in the README</a></p>
+    </div>
+    <div>
+      <h3 class="config-title">Tune it per repository</h3>
+      <p class="muted-lede">Commit a <code>.margin.yml</code> to the repository root. Every key is optional.</p>
+<pre class="config"><code><span class="k">ignore</span>:
+  - <span class="s">"docs/**"</span>
+  - <span class="s">"migrations/*.py"</span>
+<span class="k">min_severity</span>: <span class="s">warning</span>
+<span class="k">max_comments</span>: <span class="n">15</span>
+<span class="k">instructions</span>: <span class="s">&gt;</span>
+  <span class="s">We use SQLAlchemy. Flag raw SQL and</span>
+  <span class="s">any request handler without auth.</span></code></pre>
+    </div>
+  </div>
+</section>
+
+<section id="author" class="wrap section author">
+  <div class="author-intro">
+    <h2>Built by {{ author.name }}</h2>
+    <p class="author-bio">I'm a software developer from Shillong, India, with a master's in computer applications. I build full stack systems and AI tools in Python. I designed and wrote Margin end to end: the webhook service, the review pipeline, the rules engine and this interface.</p>
+    <div class="actions">
+      <a class="button primary" href="{{ author.linkedin }}">Connect on LinkedIn</a>
+      <a class="button" href="{{ author.github }}">See my GitHub</a>
+    </div>
+  </div>
+  <div class="author-work">
+    <h3>Other projects</h3>
+    <ul class="project-list">
+      <li>
+        <a href="https://github.com/gideonswer/multi-agent-research">Multi-Agent Research Assistant</a>
+        <p>Planner, researcher and writer agents on LangGraph and FastAPI, with live progress in the browser.</p>
+      </li>
+      <li>
+        <a href="https://github.com/gideonswer/chat-with-docs">Chat with Docs</a>
+        <p>Ask questions about PDFs and get answers with page citations. Retrieval-augmented generation with FastAPI.</p>
+      </li>
+      <li>
+        <a href="https://github.com/gideonswer/job-market-pipeline">Job Market Intelligence Pipeline</a>
+        <p>Scrapes AI job listings in India, extracts skills with a language model and charts the trends.</p>
+      </li>
+      <li>
+        <a href="https://github.com/gideonswer/auto-docs-agent">Auto-Docs Agent</a>
+        <p>Reads a GitHub repository and writes its README, API docs and architecture diagrams.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script id="hero-data" type="application/json">{{ hero | tojson }}</script>
+<script src="/static/proof.js"></script>
+<script src="/static/app.js"></script>
+{% endblock %}
