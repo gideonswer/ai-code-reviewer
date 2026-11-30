@@ -7,7 +7,7 @@ It runs entirely on free tiers: a GitHub App, a free Render web service, and a f
 | | |
 |---|---|
 | **Live dashboard and playground** | [margin-code-reviewer.onrender.com](https://margin-code-reviewer.onrender.com) |
-| **A real review on a pull request** | [gideonswer/margin-test#1](https://github.com/gideonswer/margin-test/pull/1) |
+| **A real review on a pull request** | [gideonswer/margin-test#2](https://github.com/gideonswer/margin-test/pull/2) |
 | **Install it on your own repository** | [github.com/apps/margin-review-gideon](https://github.com/apps/margin-review-gideon) |
 
 The live service runs on Render's free tier and sleeps when idle, so the first request can take up to a minute.
@@ -74,7 +74,7 @@ app/
   store.py       SQLite history for the dashboard
   templates/     Jinja templates
   static/        CSS and the diff renderer
-tests/           60 tests, including an end-to-end webhook run against a mocked GitHub API
+tests/           62 tests, including an end-to-end webhook run against a mocked GitHub API
 examples/        A deliberately flawed diff used by the playground
 ```
 

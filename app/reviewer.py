@@ -88,16 +88,28 @@ class RepoConfig:
 def align_suggestion(suggestion: object, original_line: str) -> str | None:
     """Indent a suggested replacement to match the line it replaces.
 
-    Models often drop leading whitespace, which breaks Python and makes the
-    one-click "Apply suggestion" button produce invalid code. The suggestion is
-    dedented to its own baseline, then re-indented to the original line's
-    indentation, keeping any nesting inside the suggestion.
+    Models get indentation wrong in two common ways, and both break the
+    one-click "Apply suggestion" button:
+
+    * every line is written relative to column 0, so the whole block needs
+      shifting to the original line's indentation;
+    * only the first line loses its indentation (it was copied without the
+      leading spaces) while the following lines are already correct.
     """
     if not isinstance(suggestion, str) or not suggestion.strip():
         return None
     lines = suggestion.replace("\r\n", "\n").strip("\n").expandtabs(4).split("\n")
-    body = textwrap.dedent("\n".join(lines)).split("\n")
     indent = original_line[: len(original_line) - len(original_line.lstrip())]
+
+    def width(line: str) -> int:
+        return len(line) - len(line.lstrip())
+
+    rest = [l for l in lines[1:] if l.strip()]
+    if rest and width(lines[0]) < len(indent) and min(width(l) for l in rest) >= len(indent):
+        # Only the first line lost its indentation; the others are already in place.
+        return "\n".join([indent + lines[0].lstrip()] + [l if l.strip() else "" for l in lines[1:]])
+
+    body = textwrap.dedent("\n".join(lines)).split("\n")
     return "\n".join(indent + l if l.strip() else "" for l in body)
 
 

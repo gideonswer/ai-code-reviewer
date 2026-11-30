@@ -147,3 +147,23 @@ def test_comment_title_round_trip_and_count_wording():
     assert comment_title(render_comment(f)) == "bare except"
     assert comment_title("just a human comment") is None
     assert count_phrase({"critical": 4, "warning": 7, "info": 1}) == "4 critical, 7 warnings, 1 note"
+
+
+def test_suggestion_where_only_the_first_line_lost_its_indent():
+    # Exactly what the model returned on the demo pull request.
+    original = '    return jsonify({"percent_done": done / total * 100})'
+    model = ('if total == 0:\n        percent = 0\n    else:\n        percent = done / total * 100\n'
+             '    return jsonify({"percent_done": percent})')
+    assert align_suggestion(model, original) == (
+        '    if total == 0:\n'
+        '        percent = 0\n'
+        '    else:\n'
+        '        percent = done / total * 100\n'
+        '    return jsonify({"percent_done": percent})'
+    )
+    commit = align_suggestion('db.execute("INSERT ...")\n    db.commit()', '    db.execute("INSERT ...")')
+    assert commit == '    db.execute("INSERT ...")\n    db.commit()'
+
+
+def test_top_level_suggestion_is_left_alone():
+    assert align_suggestion("x = 1\ny = 2", "x = 0") == "x = 1\ny = 2"
