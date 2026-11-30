@@ -138,3 +138,12 @@ def test_suggestion_dropped_when_line_was_snapped(example_diff):
 def test_summary_drops_internal_wording():
     text = "The added Flask API contains several serious issues beyond the already-reported problems, notably a bug."
     assert clean_summary(text) == "The added Flask API contains several serious issues, notably a bug."
+
+
+def test_comment_title_round_trip_and_count_wording():
+    from app.github import comment_title, count_phrase, render_comment
+    from app.models import Finding
+    f = Finding("a.py", 3, Severity.WARNING, "bug", "Bare except", "Catch specific errors.")
+    assert comment_title(render_comment(f)) == "bare except"
+    assert comment_title("just a human comment") is None
+    assert count_phrase({"critical": 4, "warning": 7, "info": 1}) == "4 critical, 7 warnings, 1 note"

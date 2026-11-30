@@ -183,7 +183,8 @@ def create_app(settings: Settings | None = None, router: ModelRouter | None = No
                 result = await reviewer.review(files, context=context, config=config)
                 details = f"{settings.public_base_url.rstrip('/')}/reviews/{review_id}" \
                     if settings.public_base_url and not repository.get("private") else None
-                await gh.post_review(repo, number, head_sha, result, files, details)
+                already = await gh.posted_finding_keys(repo, number)
+                await gh.post_review(repo, number, head_sha, result, files, details, skip=already)
                 if check_id:
                     await gh.complete_check_run(repo, check_id, result, details)
                 store.finish(review_id, result, int((time.perf_counter() - started) * 1000))

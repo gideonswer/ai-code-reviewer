@@ -38,6 +38,7 @@ class FakeGitHub:
         self.check_update = None
         self.private_repo = private_repo
         self.reject_inline = False
+        self.existing_comments: list[dict] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -54,6 +55,8 @@ class FakeGitHub:
             files = [{"filename": f.path, "status": f.status, "patch": f.patch} for f in parse_git_diff(EXAMPLE_DIFF)]
             files.append({"filename": "logo.png", "status": "added"})  # binary, no patch
             return httpx.Response(200, json=files)
+        if path == "/repos/acme/shop/pulls/5/comments":
+            return httpx.Response(200, json=self.existing_comments)
         if path == "/repos/acme/shop/contents/.margin.yml":
             return httpx.Response(404, json={"message": "Not Found"})
         if path == "/repos/acme/shop/check-runs" and method == "POST":
@@ -191,3 +194,29 @@ def test_pages_render(setup):
     missing = client.get("/reviews/404")
     assert missing.status_code == 404 and "dashboard" in missing.text
     assert client.get("/health").json()["github_app"] is True
+
+
+def test_rerun_does_not_repeat_comments(setup):
+    client, gh, _ = setup()
+    post_event(client, "pull_request", pr_event())
+    first = gh.review_payload["comments"]
+    assert first
+    # GitHub now holds the bot's comments from the first run.
+    gh.existing_comments = [
+        {"path": c["path"], "line": c["line"], "body": c["body"], "user": {"type": "Bot"}} for c in first
+    ] + [{"path": "billing/refunds.py", "line": 8, "body": "**Critical: something a human wrote**",
+          "user": {"type": "User"}}]
+    post_event(client, "pull_request", pr_event(action="synchronize"))
+    assert gh.review_payload["comments"] == []
+    assert "No new findings" in gh.review_payload["body"]
+
+
+def test_rerun_posts_only_new_findings(setup):
+    client, gh, _ = setup()
+    post_event(client, "pull_request", pr_event())
+    keep = gh.review_payload["comments"][1:]  # pretend the first comment was never posted
+    gh.existing_comments = [{"path": c["path"], "line": c["line"], "body": c["body"], "user": {"type": "Bot"}}
+                            for c in keep]
+    post_event(client, "pull_request", pr_event(action="synchronize"))
+    assert len(gh.review_payload["comments"]) == 1
+    assert "1 new finding(s) below" in gh.review_payload["body"]

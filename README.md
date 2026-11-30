@@ -36,7 +36,7 @@ Critical findings fail the "Margin review" check, so branch protection can block
 - **Rules before the model.** Twenty-four pattern rules catch committed secrets (AWS, GitHub, Stripe, Slack, Google and private keys), SQL built from strings, `eval`, `shell=True`, unsafe YAML and pickle, disabled TLS checks, XSS sinks and common Python and JavaScript bugs. Rules are deterministic, cost nothing and keep working when no model is available.
 - **Two free model providers with fallback.** Gemini is tried first and Groq second (configurable). If one is rate limited, the other takes the request. If both fail, the review still posts with rule findings only.
 - **Check runs.** Each review creates a "Margin review" check that fails when critical issues are found, so branch protection can block the merge.
-- **Re-run on demand.** Comment `/margin review` on any pull request.
+- **Re-run on demand, without repeating itself.** Comment `/margin review` on any pull request, or push new commits. Margin reads the comments it already left and only posts findings that are new.
 - **Per-repository settings** in a `.margin.yml` file.
 - **Dashboard and playground.** A web page lists recent reviews and lets anyone paste a diff and see a review without installing anything.
 - **Careful with private code.** Secrets are masked before code is sent to a model. Reviews of private repositories never appear on the public dashboard.
@@ -74,7 +74,7 @@ app/
   store.py       SQLite history for the dashboard
   templates/     Jinja templates
   static/        CSS and the diff renderer
-tests/           57 tests, including an end-to-end webhook run against a mocked GitHub API
+tests/           60 tests, including an end-to-end webhook run against a mocked GitHub API
 examples/        A deliberately flawed diff used by the playground
 ```
 
